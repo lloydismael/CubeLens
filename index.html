@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#0a0d14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>CubeLens — Rubik's Cube Solver</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'><rect width='30' height='30' rx='5' fill='%23111'/><rect x='2' y='2' width='8' height='8' rx='2' fill='%23e0233b'/><rect x='11' y='2' width='8' height='8' rx='2' fill='%2313b357'/><rect x='20' y='2' width='8' height='8' rx='2' fill='%231a5cff'/><rect x='2' y='11' width='8' height='8' rx='2' fill='%23ffd500'/><rect x='11' y='11' width='8' height='8' rx='2' fill='%23f4f6fa'/><rect x='20' y='11' width='8' height='8' rx='2' fill='%23ff7a00'/><rect x='2' y='20' width='8' height='8' rx='2' fill='%231a5cff'/><rect x='11' y='20' width='8' height='8' rx='2' fill='%23e0233b'/><rect x='20' y='20' width='8' height='8' rx='2' fill='%2313b357'/></svg>" />
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="logo"><div class="logo-mark" id="logo"></div><span>CubeLens</span></div>
+  <nav class="steps" id="steps" aria-label="Steps">
+    <button type="button" data-s="scan" class="active"><span class="n">1</span>Scan</button>
+    <button type="button" data-s="review" disabled><span class="n">2</span>Review</button>
+    <button type="button" data-s="solve" disabled><span class="n">3</span>Solve</button>
+  </nav>
+</header>
+
+<main>
+<!-- ============ SCAN ============ -->
+<section class="screen active" id="scan">
+  <div class="cam" id="scanCam">
+    <div class="cam-inner" id="camInner">
+      <video id="video" playsinline muted autoplay></video>
+      <canvas id="overlay"></canvas>
+    </div>
+    <div class="hud">
+      <span class="pill" id="camPill"><span class="dot"></span><span id="camRes">Camera off</span></span>
+      <span class="pill" id="detPill">Searching…</span>
+    </div>
+    <div class="coach" id="coach" hidden>
+      <div class="coach-arrow" id="coachArrow"></div>
+      <div class="coach-text" id="coachText"></div>
+    </div>
+    <div class="focus-ring" id="focusRing" hidden></div>
+    <p class="warn" id="warn" aria-live="polite"></p>
+    <div class="stab"><div class="cap-txt" id="capTxt">Start the camera to begin</div></div>
+    <div class="ring" id="ring" data-t=""></div>
+    <div class="flash" id="flash"></div>
+    <div class="cam-start" id="camStart">
+      <div class="cam-start-box">
+        <div class="big-ico">◉</div>
+        <p>CubeLens reads the cube's colors with your camera.<br><span class="muted">Video never leaves your device.</span></p>
+        <button class="btn primary" type="button" id="startCam">Start camera</button>
+        <button class="link" type="button" id="demoStart">No cube? Try a demo scramble</button>
+        <p class="err" id="camErr" role="alert"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel scan-panel">
+    <div class="guide">
+      <div class="pose-stage" aria-hidden="true"><div class="pose-view"><div class="pose-cube" id="poseCube"></div></div></div>
+      <div class="guide-body">
+        <div class="guide-kicker">Face <span id="faceNo">1</span> of 6</div>
+        <div class="guide-step" id="guideStep"></div>
+        <div class="guide-txt" id="guideTxt"></div>
+      </div>
+    </div>
+    <div class="faces" id="faces" aria-label="Progress — tap a face to rescan it"></div>
+    <p class="muted tiny center" id="camTip">Tap the picture to focus</p>
+  </div>
+
+  <div class="bar">
+    <button class="btn ghost icon" type="button" id="scanMenu" aria-label="Scan settings">⚙</button>
+    <button class="btn ghost" type="button" id="retake">Retake</button>
+    <button class="btn primary full" type="button" id="capture">Capture now</button>
+  </div>
+
+  <dialog class="sheet" id="scanSheet" aria-label="Scan settings">
+    <div class="sheet-head"><b>Scan settings</b><button class="btn ghost icon" type="button" data-close aria-label="Close">✕</button></div>
+    <div class="toggles">
+      <div class="toggle">Detection
+        <div class="seg" id="modeSeg" role="group" aria-label="Detection mode">
+          <button type="button" data-m="auto" class="on">Auto</button><button type="button" data-m="grid">Grid</button>
+        </div>
+      </div>
+      <label class="toggle">Auto-capture when steady <input type="checkbox" id="autoCap" checked><span class="sw"></span></label>
+      <div class="toggle col" id="camRow"><span>Camera</span>
+        <span class="cam-ctrls"><select id="camSelect" aria-label="Choose camera" hidden></select><button class="link" type="button" id="flipCam">Switch front/back</button></span>
+      </div>
+      <label class="toggle" id="torchRow" hidden>Flashlight <input type="checkbox" id="torchOn"><span class="sw"></span></label>
+      <div class="toggle col" id="expRow" hidden><span>Camera brightness</span><input type="range" id="expComp" min="-2" max="2" step="0.1" value="0" aria-label="Camera brightness"></div>
+      <label class="toggle">Voice directions <input type="checkbox" id="scanVoice"><span class="sw"></span></label>
+      <div class="toggle">No cube handy? <button class="link" type="button" id="demo">Try a demo scramble</button></div>
+      <label class="toggle">Show detection debug <input type="checkbox" id="debugOn"><span class="sw"></span></label>
+    </div>
+    <p class="muted small mt-s" id="camInfo"></p>
+    <p class="muted small" id="diag">On-device vision · starting…</p>
+  </dialog>
+</section>
+
+<!-- ============ REVIEW ============ -->
+<section class="screen" id="review">
+  <div class="panel review-panel">
+    <div class="rv-head">
+      <h2>Review your cube</h2>
+      <p class="sub">Tap a color, then a sticker to fix it.</p>
+    </div>
+    <div class="palette" id="palette"></div>
+    <div class="net-wrap"><div class="net" id="net"></div></div>
+    <div class="rv-info">
+      <div id="vlist" aria-live="polite"></div>
+      <div class="counts" id="counts"></div>
+      <div class="legend tiny muted"><span><i class="key fixed"></i>auto-corrected</span><span><i class="key low"></i>hard to read</span><span><i class="key bad"></i>impossible</span></div>
+      <button class="btn ghost full mt-s" type="button" id="autofix" hidden>Auto-fix using cube rules (keeps your edits)</button>
+      <p class="muted tiny mt-s" id="reconInfo"></p>
+    </div>
+  </div>
+  <div class="bar">
+    <button class="btn ghost" type="button" id="rescan">Rescan</button>
+    <button class="btn primary full" type="button" id="solveBtn">Solve cube →</button>
+  </div>
+  <p class="muted tiny center bar-note" id="solverStatus">Preparing solver…</p>
+</section>
+
+<!-- ============ SOLVE ============ -->
+<section class="screen" id="solve">
+  <div class="holdbar" id="holdbar">
+    <span class="hold-icon" id="holdIcon" aria-hidden="true"></span>
+    <span>Hold: <b id="holdFront">Green</b> facing you, <b id="holdTop">White</b> on top</span>
+  </div>
+  <div id="solvedBanner" class="solved" hidden>
+    <b>Cube solved!</b><span id="solvedTxt"></span>
+    <button class="btn primary" type="button" id="again">Scan another cube</button>
+  </div>
+  <div id="moveBox" class="move-box">
+    <div class="movecard" id="movecard">
+      <div class="mc-icon" id="mcIcon" aria-hidden="true"></div>
+      <div class="mc-main">
+        <div class="mc-top"><span class="big" id="bigMove">–</span><span class="mc-step" id="stStep">0/0</span></div>
+        <div class="mc-say" id="mcSay" aria-live="polite"></div>
+        <div class="mc-sub" id="mcSub"></div>
+      </div>
+    </div>
+    <div class="pnext">
+      <div class="progress" aria-hidden="true"><b id="progBar"></b></div>
+      <div class="upnext"><span class="muted tiny">Next</span><span id="upNext"></span></div>
+    </div>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="stage" id="stage"></div>
+    <div class="verify" id="verifyBox">
+      <div class="vcam" id="vcamHolder"></div>
+      <div class="vside">
+        <span class="vstat wait" id="vstat">Waiting</span>
+        <div class="vmsg" id="vmsg" aria-live="polite"></div>
+        <div class="vcmp">
+          <div><div class="vgrid" id="vExp"></div><span id="vExpLbl">Expected</span></div>
+          <div><div class="vgrid" id="vSeen"></div>Seen</div>
+        </div>
+        <div id="vActions" hidden><button class="btn ghost sm" type="button" id="vRescan">Rescan & re-solve</button></div>
+      </div>
+    </div>
+    <button type="button" class="link tiny stage-reset" id="resetView">Reset view</button>
+  </div>
+
+  <div class="bar">
+    <button class="btn ghost icon" type="button" id="solveMenu" aria-label="Solve settings">⚙</button>
+    <button class="btn ghost icon" type="button" id="prev" aria-label="Previous move">◀</button>
+    <button class="btn ghost" type="button" id="showMe">↻ Show</button>
+    <button class="btn ghost icon" type="button" id="play" hidden aria-label="Auto-play">▶</button>
+    <button class="btn primary full" type="button" id="next">Done ✓</button>
+  </div>
+
+  <dialog class="sheet" id="solveSheet" aria-label="Solve settings">
+    <div class="sheet-head"><b>Solve settings</b><button class="btn ghost icon" type="button" data-close aria-label="Close">✕</button></div>
+    <div class="toggles">
+      <label class="toggle">Check each move with camera <input type="checkbox" id="verifyOn"><span class="sw"></span></label>
+      <label class="toggle">Voice guidance <input type="checkbox" id="voiceOn"><span class="sw"></span></label>
+      <div class="toggle col"><span>Animation speed</span><input type="range" id="speed" min="1" max="5" value="3" aria-label="Animation speed"></div>
+    </div>
+    <div class="label mt-s">All moves <span class="muted">(tap to jump)</span></div>
+    <div class="moves" id="moves"></div>
+    <div class="stats">
+      <div><b id="stMoves">0</b><span>MOVES</span></div>
+      <div><b id="stLeft">0</b><span>LEFT</span></div>
+      <div><b id="stTime">0ms</b><span>SOLVE TIME</span></div>
+    </div>
+    <p class="muted tiny mt-s">Keyboard: Space/→ done · ← back · S show me</p>
+  </dialog>
+</section>
+</main>
+</div>
+
+<dialog class="ask" id="camAsk" aria-labelledby="camAskT">
+  <h3 id="camAskT">Use the camera to check your moves?</h3>
+  <p class="muted small">The camera confirms each turn was done right. Choose <b>No</b> to keep it off &mdash; you'll tap <b>Done</b> after each move. You can change this in ⚙ any time.</p>
+  <div class="row mt">
+    <button class="btn ghost full" type="button" id="camNo">No, keep camera off</button>
+    <button class="btn primary full" type="button" id="camYes">Yes, use camera</button>
+  </div>
+</dialog>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
